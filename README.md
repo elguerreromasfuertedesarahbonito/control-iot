@@ -1,5 +1,11 @@
 # Terra · Control, Monitoreo y Administración IoT
 
+## Actividad 5.4 · Gemelo digital
+
+La unidad 01 tiene un gemelo articulado basado en el OpenSCAD original. El mismo visor sigue los eventos WSS en CONTROL, MONITOREO y Terra AI. En CONTROL, **Gestos y sensores** incorpora las entradas de las prácticas 5.1 y 5.2 al coordinador existente.
+
+La [guía del gemelo digital](docs/gemelo-digital.md) contiene el mapa de comandos, la arquitectura, las pruebas y el procedimiento de calibración física.
+
 ## Actividad 4.3
 
 CONTROL sigue siendo la vista inicial. En **Acceso**, los invitados pueden reservar una unidad de exhibición durante 15 minutos. Los compradores pueden gestionar las demos de sus unidades con movimientos existentes. Los administradores gestionan modelos, unidades, usuarios y asignaciones. El vehículo 1 está asignado al comprador inicial y habilitado para exhibición.

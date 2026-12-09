@@ -5,13 +5,16 @@ import { ManualInput } from './manual-input.js';
 import { AssistantPulse } from './chatbot/pulse.js';
 import { bindDemoHold } from './visual-effects.js';
 
-export function createControlView({ config, api, simulation = false, selectRoom, disconnectRoom, onReconnect, onVehicle = () => {} }) {
+export function createControlView({ config, api, simulation = false, selectRoom, disconnectRoom, onReconnect,
+  onVehicle = () => {}, onControlState = () => {} }) {
 const CONFIG = config;
 const $ = id => document.getElementById(id);
 const accessoryButtons = [...$('accessory-controls').querySelectorAll('[data-accessory]')];
 const accessoryStates = { light: 'unknown', sound: 'unknown' };
 let pendingAccessory = null;
 let active = true;
+let alternate = false;
+const alternateSource = Symbol('cámara y sensores');
 let apiAvailable = false;
 let permitted = simulation;
 let socketReady = false;
@@ -72,13 +75,14 @@ function onSocketStatus(state, detail = {}) {
 }
 
 function canMove() {
-  return active && coordinator.ready &&
+  return !alternate && active && coordinator.ready &&
     !['accessory', 'demo', 'demo-starting', 'stopping', 'uncertain'].includes(coordinator.mode);
 }
 function updateReady() {
   coordinator.setReady(Boolean(permitted && apiAvailable && socketReady && catalog?.directions.stop));
 }
 function render(snapshot = coordinator.snapshot()) {
+  onControlState(snapshot);
   const movementAllowed = canMove();
   $('joystick').setAttribute('aria-disabled', String(!movementAllowed || !Object.values(catalog?.directions ?? {}).some(Boolean)));
   $('tool-joystick').setAttribute('aria-disabled', String(!movementAllowed || !Object.values(catalog?.tools ?? {}).some(Boolean)));
@@ -93,7 +97,7 @@ function render(snapshot = coordinator.snapshot()) {
     const accessory = button.dataset.accessory;
     const state = accessoryStates[accessory];
     const pending = pendingAccessory === accessory;
-    button.disabled = !active || !snapshot.ready || snapshot.mode !== 'idle' ||
+    button.disabled = alternate || !active || !snapshot.ready || snapshot.mode !== 'idle' ||
       pendingAccessory !== null || !catalog?.accessories[accessory];
     button.dataset.state = state;
     button.setAttribute('aria-pressed', String(state === 'on'));
@@ -104,7 +108,7 @@ function render(snapshot = coordinator.snapshot()) {
   for (const button of $('auxiliary-controls').querySelectorAll('button')) button.disabled = !movementAllowed;
   const demoBusy = ['demo', 'demo-starting', 'stopping', 'uncertain'].includes(snapshot.mode);
   $('demo-select').disabled = loading || demoBusy || !demos.length;
-  $('start-demo').disabled = !active || !snapshot.ready || snapshot.mode !== 'idle' || !readyForDemo || !selectedDemo;
+  $('start-demo').disabled = alternate || !active || !snapshot.ready || snapshot.mode !== 'idle' || !readyForDemo || !selectedDemo;
   $('cancel-demo').disabled = !['demo', 'demo-starting'].includes(snapshot.mode);
   $('stop-button').classList.toggle('is-busy', snapshot.mode === 'stopping');
   for (const id of ['stop-button', 'global-stop', 'details-stop', 'demo-dialog-stop']) $(id).disabled = !permitted;
@@ -197,6 +201,7 @@ window.addEventListener('keydown', event => {
     event.preventDefault(); neutral(); void coordinator.stop();
     if ($('details-dialog').open) $('details-dialog').close();
     if ($('demo-dialog').open) $('demo-dialog').close();
+    if ($('motion-dialog').open) $('motion-dialog').close();
   }
 });
 function leaveControl() {
@@ -312,6 +317,18 @@ async function connect() {
 $('reconnect-button').addEventListener('click', () => { void onReconnect(); });
 return {
   connect,
+  stop() { if (permitted) { neutral(); return coordinator.stop(); } },
+  alternateReady() {
+    return alternate && active && CONFIG.vehicleId === 1 && coordinator.ready &&
+      ['idle', 'manual', 'stopping'].includes(coordinator.mode);
+  },
+  enableAlternate(value) { alternate = value; render(); },
+  moveAlternate(code) {
+    if (!this.alternateReady() || coordinator.mode === 'stopping' || !Number.isInteger(code) || code < 1 || code > 8) return false;
+    const commands = [...catalog.byId.values()].filter(command => command.codigo === code);
+    return commands.length === 1 && manualInput.request(alternateSource, commands[0]);
+  },
+  releaseAlternate() { return manualInput.release(alternateSource); },
   setPermission(value) { permitted = Boolean(value); updateReady(); },
   async beforeSwitch() {
     neutral();
@@ -358,6 +375,7 @@ return {
       return 'DETENER aceptado por la API. La ejecución física requiere verificación del dispositivo.';
     }
     checkCurrent();
+    if (alternate) throw new Error('Cierra el control de cámara y sensores antes de mover desde Terra AI.');
     if (action.tipo === 'comando') {
       const command = catalog?.byId.get(action.id_comando);
       if (!command || command === catalog.directions.stop) throw new Error('El movimiento no pertenece al catálogo activo.');

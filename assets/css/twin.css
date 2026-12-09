@@ -1,0 +1,114 @@
+.twin-dock:empty, .twin-dock:has(> [hidden]) { display: none; }
+#main-content.twin-docked {
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 33%);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+}
+#main-content.twin-docked > .app-view { grid-area: 1 / 1; }
+#main-content.twin-docked > .twin-dock { grid-area: 1 / 2; }
+#main-content.twin-docked > .app-view[hidden] { display: none; }
+.twin-dock { min-width: 0; min-height: 0; }
+.twin-panel {
+  --twin-bg: #182829;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  gap: .5rem;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: .85rem;
+  border: 1px solid #405958;
+  border-radius: 16px;
+  background: var(--twin-bg);
+  color: #fcf8ed;
+  font: 500 .75rem/1.25 var(--font);
+}
+.twin-header, .twin-footer, .twin-readout, .twin-links { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
+.twin-header h2 { font-size: 1.15rem; font-weight: 800; }
+.twin-header p, .twin-readout span, .twin-footer small, .twin-links { color: #c6d8d1; font-size: .69rem; }
+.twin-mode { align-self: start; border-radius: 6px; background: #37504e; padding: .35rem .45rem; font-size: .66rem; font-weight: 800; }
+.twin-stage { position: relative; isolation: isolate; overflow: hidden; min-height: 0; min-width: 0; border: 1px solid #405958; border-radius: 10px; background: #1c292b; }
+.twin-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.twin-stage > p { position: absolute; inset: 0 0 auto; padding: .75rem; background: #182829ec; z-index: 1; }
+.twin-camera { position: absolute; right: .35rem; bottom: .35rem; display: flex; gap: .25rem; }
+.twin-camera button, .twin-stop {
+  display: grid; place-items: center; min-width: 36px; min-height: 36px; padding: .2rem .4rem;
+  border: 1px solid #78938c; background: #172726ef; color: #fcf8ed; border-radius: 6px; font-size: 1rem;
+}
+.twin-stop { font-size: .7rem; font-weight: 800; background: #8f3328; border-color: #bc6255; }
+.twin-camera button:focus-visible, .twin-stop:focus-visible { outline: 2px solid #ffdc88; outline-offset: 2px; }
+.twin-readout strong, .twin-links b { display: block; font-weight: 750; }
+.twin-readout > div:last-child { text-align: right; flex: 0 0 auto; }
+.twin-links { gap: .3rem; border-top: 1px solid #405958; padding-top: .4rem; }
+.twin-links [data-state="online"] { color: #a9efd3; }
+.twin-links [data-state="offline"] { color: #ffb7aa; }
+.twin-panel:fullscreen { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
+#twin-chat-slot { flex: 0 0 auto; margin: 6px 10px 0; height: clamp(150px, 33dvh, 252px); }
+#twin-chat-slot .twin-panel { padding: .5rem; gap: .25rem; }
+#twin-chat-slot .twin-header h2 { font-size: .88rem; }
+#twin-chat-slot .twin-footer { display: none; }
+#twin-chat-slot .twin-panel { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.motion-dialog { width: min(780px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.motion-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.motion-controls { display: grid; align-content: start; gap: 8px; }
+.motion-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.motion-controls video { width: 100%; max-height: 45dvh; object-fit: contain; background: #162424; transform: scaleX(-1); }
+.motion-hold { justify-content: center; touch-action: none; user-select: none; min-height: 48px; }
+.motion-hold[aria-pressed="true"] { background: var(--accent, #f1c04d); color: #182829; }
+.motion-status { min-height: 2.4em; }
+#twin-motion-slot { min-height: 220px; }
+
+@media (min-width: 780px) {
+  .chat-dialog[open]:has(#twin-view) {
+    display: grid;
+    width: min(800px, calc(100vw - 32px));
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .chat-dialog:has(#twin-view) .chat-header { grid-column: 1 / -1; }
+  .chat-dialog:has(#twin-view) #twin-chat-slot { grid-area: 2 / 1 / -1; height: auto; margin: 8px; }
+  .chat-dialog:has(#twin-view) .chat-messages,
+  .chat-dialog:has(#twin-view) .chat-confirmation,
+  .chat-dialog:has(#twin-view) .chat-form { grid-column: 2; }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+  #main-content.twin-docked { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(594px, 1fr) minmax(300px, 36dvh); overflow-y: auto; gap: 7px; }
+  #main-content.twin-docked:has(#monitor-view:not([hidden])) { grid-template-rows: minmax(484px, 1fr) minmax(300px, 36dvh); }
+  #main-content.twin-docked > .twin-dock { grid-area: 2 / 1; }
+  #main-content.twin-docked .twin-panel { padding: .6rem; }
+}
+@media (orientation: portrait) and (max-width: 560px) {
+  .motion-layout { grid-template-columns: minmax(0, 1fr); }
+  .motion-controls video { max-height: 24dvh; }
+  #twin-motion-slot { min-height: 170px; height: 25dvh; }
+  .motion-launcher { font-size: .66rem; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #main-content.twin-docked { grid-template-rows: minmax(500px, 1fr) 280px; }
+}
+@media (orientation: portrait) and (max-height: 560px) {
+  #main-content.twin-docked { grid-template-rows: minmax(424px, 1fr) 280px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #main-content.twin-docked { grid-template-columns: minmax(0, 1fr) minmax(160px, 26%); gap: 5px; }
+  .twin-panel { padding: .4rem; gap: .25rem; border-radius: 8px; }
+  .twin-header h2 { font-size: .85rem; }
+  .twin-camera { right: .15rem; bottom: .15rem; }
+  .twin-camera button { min-height: 27px; min-width: 26px; font-size: .82rem; }
+  .twin-footer small, .twin-header p, .twin-links { font-size: .6rem; }
+  .motion-launcher { width: 30px; padding-inline: 0; flex: 0 0 auto; }
+  .motion-launcher span { display: none; }
+}
+@media (orientation: landscape) and (max-height: 420px) and (max-width: 779px) {
+  .chat-dialog[open]:has(#twin-view) {
+    display: grid;
+    width: calc(100vw - 12px);
+    grid-template-columns: minmax(170px, .85fr) minmax(0, 1.15fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .chat-dialog:has(#twin-view) .chat-header { grid-column: 1 / -1; }
+  .chat-dialog:has(#twin-view) #twin-chat-slot { grid-area: 2 / 1 / -1; height: auto; margin: 4px; }
+  .chat-dialog:has(#twin-view) .chat-messages,
+  .chat-dialog:has(#twin-view) .chat-confirmation,
+  .chat-dialog:has(#twin-view) .chat-form { grid-column: 2; }
+}

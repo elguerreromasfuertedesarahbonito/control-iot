@@ -12,7 +12,7 @@ export class Connectivity {
   }
 
   paint(service, state, label) {
-    for (const id of [`${service}-status`, `monitor-${service}-status`, `admin-${service}-status`]) {
+    for (const id of [`${service}-status`, `monitor-${service}-status`, `admin-${service}-status`, `twin-${service}-status`]) {
       const element = document.getElementById(id);
       if (!element) continue;
       element.dataset.state = state;

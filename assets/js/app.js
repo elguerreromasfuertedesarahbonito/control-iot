@@ -10,6 +10,8 @@ import { createChatbot } from './chatbot/view.js';
 import { createAccess } from './access.js';
 import { createAdministration } from './administration.js';
 import { installVisualEffects } from './visual-effects.js';
+import { createTwinView } from './twin-view.js';
+import { createMotionInputs } from './inputs/motion-inputs.js';
 
 const simulation = new URLSearchParams(location.search).get('simulation') === '1';
 const runtime = { ...CONFIG };
@@ -24,6 +26,12 @@ let access;
 let switching = false;
 let wasOnline = false;
 const visuals = installVisualEffects();
+const twin = createTwinView({ simulation, onStop() {
+  if ($('chat-dialog').open) { $('chat-stop').click(); return; }
+  if (!motionInputs.disarm()) void control.stop();
+} });
+twin.sync.setVehicle(simulation ? CONFIG.vehicleId : null);
+twin.setPermission(simulation);
 document.getElementById('developer-credit').textContent = `Desarrollado por ${CONFIG.developerName} · ${CONFIG.year}`;
 const view = createMonitorView({ root: document.getElementById('monitor-view'), config: CONFIG });
 const monitor = new MonitorModel(api, {
@@ -32,6 +40,7 @@ const monitor = new MonitorModel(api, {
 let socket;
 const control = createControlView({
   config: runtime, api, simulation,
+  onControlState(snapshot) { twin.sync.setStopping(['stopping', 'uncertain'].includes(snapshot.mode)); },
   selectRoom: id => {
     const next = simulation ? id : runtime.vehicleId;
     if (room === next) return;
@@ -52,10 +61,12 @@ const control = createControlView({
 const connectivity = new Connectivity(api, CONFIG, {
   simulation, onApiStatus: (available, error) => control.setApiStatus(available, error),
 });
+const motionInputs = createMotionInputs({ control });
 // Es la única instancia WSS de esta página; no se recrea al cambiar de vista.
 socket = new Socket(runtime, {
   getTicket: () => api.commercial('/auth/ws-ticket', { method: 'POST', body: { id_vehiculo: runtime.vehicleId } }),
   onStatus(status, detail) {
+    twin.sync.setOnline(status === 'online');
     connectivity.setSocketStatus(status);
     control.onSocketStatus(status, detail);
     monitor.setSocketStatus(status);
@@ -67,12 +78,18 @@ socket = new Socket(runtime, {
     } else if (!simulation && !switching && disconnected) access?.lostConnection();
   },
   onReady() { control.onReady(); access?.restoredConnection(); },
-  onEvent(event) { control.observe(event); monitor.observe(event); },
+  onEvent(event) {
+    twin.sync.observe(event);
+    if (document.hidden && twin.sync.motion.active) twin.sync.localStop();
+    control.observe(event);
+    monitor.observe(event);
+  },
 });
 const administration = createAdministration({ api, onDemoChange: () => control.connect() });
 const navigation = createNavigation({
   canOpen: name => name === 'control' || (['ADMIN', 'BUYER'].includes(role)),
   onChange(name) {
+    twin.place(name);
     control.setActive(name === 'control');
     void monitor.setActive(name === 'monitoreo');
     administration.setActive(name === 'administracion');
@@ -89,6 +106,7 @@ if (!simulation) {
     changePermissions(session, permit) {
       role = session?.role ?? null;
       control.setPermission(permit);
+      twin.setPermission(permit);
       $('nav-admin').textContent = role === 'BUYER' ? 'Mis demos' : 'Administración';
       $('open-chat').hidden = !['ADMIN', 'BUYER'].includes(role);
       administration.setRole(role);
@@ -102,6 +120,7 @@ if (!simulation) {
         socket.disconnect();
         control.resetVehicle();
         runtime.vehicleId = unit?.id_vehiculo ?? null;
+        twin.sync.setVehicle(runtime.vehicleId);
         await monitor.setContext(api, runtime.vehicleId);
         administration.setVehicle(runtime.vehicleId);
         $('vehicle-name').textContent = unit?.nombre ?? 'Excavadora IoT';
@@ -121,7 +140,9 @@ window.addEventListener('pagehide', () => {
   navigation.destroy();
   connectivity.destroy();
   monitor.destroy();
+  motionInputs.destroy();
   socket.disconnect();
+  twin.destroy();
   view.destroy();
   chatbot.destroy();
   access?.destroy();

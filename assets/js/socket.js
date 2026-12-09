@@ -89,6 +89,10 @@ function normalizeEvent(value, demoId, vehicleId) {
     if (value.origen === "MANUAL") {
       if (!uuid(value.id_evento)) return null;
       event.id_evento = value.id_evento;
+      if (value.duracion_ms !== undefined) {
+        if (!positiveId(value.duracion_ms) || value.duracion_ms > 10000) return null;
+        event.duracion_ms = value.duracion_ms;
+      }
     }
     return event;
   }

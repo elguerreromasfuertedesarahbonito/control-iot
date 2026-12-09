@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="./assets/css/chatbot.css">
     <link rel="stylesheet" href="./assets/css/commercial.css">
     <link rel="stylesheet" href="./assets/css/visual-effects.css">
+    <link rel="stylesheet" href="./assets/css/twin.css">
   </head>
   <body>
     <a class="skip-link" href="#main-content">Ir al contenido</a>
@@ -48,6 +49,7 @@
             <p id="vehicle-model" class="vehicle-meta">Selecciona una unidad en Acceso</p>
           </div>
           <div class="vehicle-actions"><button id="lease-button" class="icon-button" type="button" hidden>Tomar control</button>
+          <button id="open-motion-inputs" class="icon-button motion-launcher" type="button" aria-label="Gestos y sensores" aria-haspopup="dialog" aria-controls="motion-dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v12H4z"/><circle cx="12" cy="13.5" r="3"/></svg><span>Gestos y sensores</span></button>
           <button id="reconnect-button" class="icon-button reconnect-button" type="button" aria-label="Volver a comprobar la conexión y reconectar WebSocket">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.1 7.5a7 7 0 0 1 11.6-1L20 9M4 15l2.3 2.5a7 7 0 0 0 11.6-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <span>Reconectar</span>
@@ -97,23 +99,23 @@
             </div>
 
             <section class="control-pod tool-panel" aria-labelledby="tool-title">
-              <div class="pod-heading"><h2 id="tool-title"><span>02</span> Brazo y pala</h2><span id="tool-joystick-label" class="direction-label" aria-live="polite">Neutral</span></div>
+              <div class="pod-heading"><h2 id="tool-title"><span>02</span> Brazo y cabina</h2><span id="tool-joystick-label" class="direction-label" aria-live="polite">Neutral</span></div>
               <div class="joystick-surround">
-                <div id="tool-joystick" class="joystick joystick--tool" role="group" tabindex="0" aria-label="Joystick de brazo y pala. Arriba: subir brazo. Abajo: bajar brazo. Izquierda: abrir pala. Derecha: cerrar pala." aria-describedby="joystick-help" aria-disabled="true">
+                <div id="tool-joystick" class="joystick joystick--tool" role="group" tabindex="0" aria-label="Joystick de brazo y cabina. Arriba: subir brazo. Abajo: bajar brazo. Izquierda y derecha: girar la cabina." aria-describedby="joystick-help" aria-disabled="true">
                   <span class="joystick-guide joystick-guide--vertical" aria-hidden="true"></span>
                   <span class="joystick-guide joystick-guide--horizontal" aria-hidden="true"></span>
                   <span class="joystick-direction joystick-direction--forward" aria-hidden="true"><span class="direction-chevron">⌃</span><span>Subir</span></span>
                   <span class="joystick-direction joystick-direction--backward" aria-hidden="true"><span>Bajar</span><span class="direction-chevron">⌄</span></span>
-                  <span class="joystick-direction joystick-direction--left" aria-hidden="true"><span>‹</span><span>Abrir</span></span>
-                  <span class="joystick-direction joystick-direction--right" aria-hidden="true"><span>Cerrar</span><span>›</span></span>
+                  <span class="joystick-direction joystick-direction--left" aria-hidden="true"><span>‹</span><span>Cabina</span></span>
+                  <span class="joystick-direction joystick-direction--right" aria-hidden="true"><span>Cabina</span><span>›</span></span>
                   <span id="tool-joystick-stick" class="joystick-stick" aria-hidden="true"><span class="stick-center"></span><span class="stick-grip"><i></i><i></i><i></i></span></span>
                 </div>
               </div>
-              <div id="tool-controls" class="direction-controls" role="group" aria-label="Botones alternativos de brazo y pala">
-                <button type="button" class="direction-button" data-tool-direction="left" aria-label="Abrir pala; mantén pulsado para mover" disabled><span class="button-arrow" aria-hidden="true">←</span><span>Abrir</span></button>
+              <div id="tool-controls" class="direction-controls" role="group" aria-label="Botones alternativos de brazo y cabina">
+                <button type="button" class="direction-button" data-tool-direction="left" aria-label="Girar la cabina a la izquierda; mantén pulsado para mover" disabled><span class="button-arrow" aria-hidden="true">←</span><span>Cabina izq.</span></button>
                 <button type="button" class="direction-button" data-tool-direction="forward" aria-label="Subir brazo; mantén pulsado para mover" disabled><span class="button-arrow" aria-hidden="true">↑</span><span>Subir</span></button>
                 <button type="button" class="direction-button" data-tool-direction="backward" aria-label="Bajar brazo; mantén pulsado para mover" disabled><span class="button-arrow" aria-hidden="true">↓</span><span>Bajar</span></button>
-                <button type="button" class="direction-button" data-tool-direction="right" aria-label="Cerrar pala; mantén pulsado para mover" disabled><span class="button-arrow" aria-hidden="true">→</span><span>Cerrar</span></button>
+                <button type="button" class="direction-button" data-tool-direction="right" aria-label="Girar la cabina a la derecha; mantén pulsado para mover" disabled><span class="button-arrow" aria-hidden="true">→</span><span>Cabina der.</span></button>
               </div>
             </section>
           </div>
@@ -144,6 +146,38 @@
 
         <div id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">Esperando la conexión para habilitar los controles.</div>
         </section>
+
+        <div id="twin-control-slot" class="twin-dock">
+          <section id="twin-view" class="twin-panel" aria-labelledby="twin-title">
+            <header class="twin-header">
+              <div><h2 id="twin-title">Gemelo digital</h2><p id="twin-pose">Pose sin verificar</p></div>
+              <span id="twin-mode" class="twin-mode">Observación</span>
+            </header>
+            <div id="twin-stage" class="twin-stage">
+              <p id="twin-status" role="status">Cargando modelo articulado…</p>
+              <div class="twin-camera" role="group" aria-label="Controles de cámara 3D">
+                <button type="button" id="twin-far" aria-label="Alejar cámara">−</button>
+                <button type="button" id="twin-near" aria-label="Acercar cámara">+</button>
+                <button type="button" id="twin-reset" aria-label="Restablecer cámara">↺</button>
+                <button type="button" id="twin-fullscreen" aria-label="Pantalla completa">⛶</button>
+              </div>
+            </div>
+            <div class="twin-readout">
+              <div><span>Orden WSS</span><strong id="twin-command" aria-live="polite">Sin órdenes</strong></div>
+              <div><span>WSS → vista</span><strong id="twin-latency">—</strong></div>
+            </div>
+            <div class="twin-footer">
+              <small id="twin-accessories" title="El asterisco indica un estado estimado">Luz — · Sonido —</small>
+              <button id="twin-stop" type="button" class="twin-stop" disabled>DETENER</button>
+            </div>
+            <div class="twin-links" aria-label="Servicios de sincronización">
+              <span>API <b id="twin-api-status">Comprobando</b></span>
+              <span>WSS <b id="twin-ws-status">Desconectado</b></span>
+              <span>RDS <b id="twin-rds-status">Sin verificar</b></span>
+            </div>
+          </section>
+        </div>
+        <div id="twin-monitor-slot" class="twin-dock"></div>
 
         <section id="monitor-view" class="app-view monitor-view" aria-labelledby="monitor-title" hidden>
           <header class="monitor-topline">
@@ -223,11 +257,33 @@
       <button id="demo-dialog-stop" class="stop-button details-stop" type="button"><span class="stop-symbol" aria-hidden="true"></span><span>DETENER</span></button>
     </dialog>
 
+    <dialog id="motion-dialog" class="details-dialog motion-dialog" aria-labelledby="motion-title">
+      <div class="details-header">
+        <h2 id="motion-title">Gestos y sensores</h2>
+        <form method="dialog"><button class="icon-button" type="submit" aria-label="Cerrar gestos y sensores"><span aria-hidden="true">×</span></button></form>
+      </div>
+      <div class="motion-layout">
+        <div class="motion-controls">
+          <div class="motion-actions">
+            <button id="motion-camera" class="icon-button" type="button">Cámara</button>
+            <button id="motion-sensors" class="icon-button" type="button">Sensores del teléfono</button>
+            <button id="motion-calibrate" class="icon-button" type="button" disabled>Calibrar</button>
+          </div>
+          <p id="motion-help">Elige una entrada y calibra antes de mover.</p>
+          <video id="motion-video" muted playsinline hidden aria-label="Imagen local para los gestos"></video>
+          <output id="motion-reading" aria-live="off"></output>
+          <p id="motion-status" class="motion-status" role="status"></p>
+          <button id="motion-hold" class="icon-button motion-hold" type="button" aria-pressed="false" disabled>Mantén pulsado para mover</button>
+        </div>
+        <div id="twin-motion-slot" class="twin-dock"></div>
+      </div>
+    </dialog>
+
     <dialog id="details-dialog" class="details-dialog" aria-labelledby="details-title">
       <div class="details-header"><div><p class="eyebrow">TERRA / CONTROL IoT</p><h2 id="details-title">Información y funciones</h2></div><form method="dialog"><button id="close-details" class="icon-button" type="submit" aria-label="Cerrar información"><span aria-hidden="true">×</span></button></form></div>
       <div class="details-content">
         <section class="details-section" aria-labelledby="connection-title"><h3 id="connection-title">Conexión y avisos</h3><p id="connection-notice">Comprobando los servicios. La conexión del navegador no confirma la presencia del vehículo físico.</p><p id="feedback-detail" class="detail-feedback">Esperando la conexión para habilitar los controles.</p><p class="verification-note">Una respuesta de la API o un evento WebSocket no confirma movimiento físico.</p></section>
-        <section class="details-section" aria-labelledby="help-title"><h3 id="help-title">Cómo controlar</h3><p id="joystick-help">Arrastra cada joystick o mantén pulsados sus botones. Suelta para detener. Con el joystick enfocado, usa las flechas del teclado. La tecla Escape y DETENER tienen prioridad sobre cualquier movimiento.</p><p>En el joystick de la pala: arriba sube el brazo, abajo lo baja, izquierda abre la pala y derecha la cierra.</p></section>
+        <section class="details-section" aria-labelledby="help-title"><h3 id="help-title">Cómo controlar</h3><p id="joystick-help">Arrastra cada joystick o mantén pulsados sus botones. Suelta para detener. Con el joystick enfocado, usa las flechas del teclado. La tecla Escape y DETENER tienen prioridad sobre cualquier movimiento.</p><p>El segundo joystick sube o baja el brazo y gira la cabina hacia los lados.</p></section>
         <section class="details-section" aria-labelledby="demo-details-title"><h3 id="demo-details-title">Demostración seleccionada</h3><p id="demo-description">Las secuencias se consultan y ejecutan desde la API.</p></section>
         <section class="details-section" aria-labelledby="auxiliary-title"><h3 id="auxiliary-title">Funciones adicionales</h3><p>Movimientos adicionales disponibles en el catálogo del vehículo. Mantén pulsado para accionar.</p><div id="auxiliary-controls" class="auxiliary-controls" role="group" aria-label="Funciones adicionales del vehículo"></div></section>
       </div>
@@ -241,8 +297,9 @@
         <button id="chat-stop" class="chat-stop" type="button" aria-label="Detener vehículo y cancelar petición del asistente"><span class="stop-symbol" aria-hidden="true"></span>DETENER</button>
         <button id="chat-close" class="chat-close" type="button" aria-label="Cerrar asistente">×</button>
       </header>
+      <div id="twin-chat-slot" class="twin-dock"></div>
       <ol id="chat-messages" class="chat-messages" role="log" aria-label="Conversación con el asistente" aria-live="polite" aria-relevant="additions">
-        <li class="chat-message chat-message--bot"><span class="chat-message-author">Terra AI</span><p>¿Qué hacemos hoy? Puedes decir «avanza», «abre la pala» o «ejecuta la demo 1».</p><p>Los movimientos duran un segundo por defecto. Si tu vehículo tiene habilitada la duración extendida, puedes decir «avanza durante cinco segundos». El máximo es de diez segundos.</p><p>Crear o eliminar comandos requiere una sesión de administrador y confirmación.</p></li>
+        <li class="chat-message chat-message--bot"><span class="chat-message-author">Terra AI</span><p>Puedes decir «avanza» o «ejecuta la demo 1». En la unidad 01, «abre la pala» gira la cabina a la izquierda y «cierra la pala» la gira a la derecha.</p><p>Los movimientos duran un segundo por defecto. Si tu vehículo tiene habilitada la duración extendida, puedes decir «avanza durante cinco segundos». El máximo es de diez segundos.</p><p>Crear o eliminar comandos requiere una sesión de administrador y confirmación.</p></li>
       </ol>
       <form id="chat-confirmation" class="chat-confirmation" hidden>
         <strong>Confirmar cambio de catálogo</strong><p id="chat-confirm-summary"></p>
