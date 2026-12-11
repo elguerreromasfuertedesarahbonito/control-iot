@@ -1,6 +1,7 @@
 import { createCamera } from './camera.js';
 import { createHandTracker } from './hand-tracker.js';
-import { calibrateNeutral, classifyGesture } from './gesture-engine.js';
+import { GestureControl } from './gesture-control.js';
+import { drawHands, setReadout, showSensors } from './motion-readout.js';
 import { createSensorManager } from './sensor-manager.js';
 import { calibrateAngles, createOrientationEngine } from './orientation-engine.js';
 import { createShakeEngine, createVerticalEstimator } from './shake-engine.js';
@@ -10,21 +11,32 @@ const CODES = new Map([
   ['AVANZAR', 1], ['RETROCEDER', 2], ['GIRAR_IZQUIERDA', 3], ['GIRAR_DERECHA', 4],
   ['SUBIR_BRAZO', 5], ['BAJAR_BRAZO', 6], ['ABRIR_PALA', 7], ['CERRAR_PALA', 8],
 ]);
+const label = command => TWIN_COMMANDS.get(CODES.get(command))?.label ?? '—';
+const readingLabels = {
+  lost: 'Seguimiento perdido', uncalibrated: 'Calibración automática', ambiguous: 'Gesto ambiguo', neutral: 'Neutral',
+};
 
 export function createMotionInputs({ control }) {
   const $ = id => document.getElementById(id);
   const dialog = $('motion-dialog'), video = $('motion-video'), hold = $('motion-hold');
+  const preview = $('motion-preview'), landmarks = $('motion-landmarks'), sensorPanel = $('motion-readings');
   const portrait = matchMedia('(orientation: portrait)');
   const orientation = createOrientationEngine();
   const shake = createShakeEngine(), estimator = createVerticalEstimator();
   const events = new AbortController();
   const listen = (node, name, f) => node.addEventListener(name, f, { signal: events.signal });
-  const message = value => { if ($('motion-status').textContent !== value) $('motion-status').textContent = value; };
+  const message = value => setReadout($('motion-status'), value);
   let source = null, running = false, busy = false, generation = 0;
-  let tracker = null, lastFrame = -1, at = -Infinity, hands = [], previous = null;
+  let tracker = null, lastFrame = -1, at = -Infinity, hands = [];
   let angle = null, motion = null, motionAt = -Infinity, angleFrames = [];
   let calibrated = null, reading = null, held = false, neutralReady = false;
-  let candidate = null, since = 0, active = null, pulseUntil = 0, shaking = false;
+  let candidate = null, since = 0, active = null, pulseUntil = 0, shaking = false, vertical = null;
+
+  const gestures = new GestureControl({
+    move: command => control.moveAlternate(CODES.get(command)),
+    release: () => control.releaseAlternate(),
+    stop: () => { void control.stop(); },
+  });
 
   const camera = createCamera({ onEnded: () => closeSource('La cámara se desconectó.') });
   const sensor = createSensorManager({
@@ -44,11 +56,15 @@ export function createMotionInputs({ control }) {
   function render() {
     $('motion-camera').disabled = busy || source === 'camera';
     $('motion-sensors').disabled = busy || source === 'sensors';
+    $('motion-calibrate').hidden = source !== 'sensors';
     $('motion-calibrate').disabled = !running || held;
+    hold.hidden = source !== 'sensors';
     hold.disabled = !held && (!calibrated || !running || !control.alternateReady());
     hold.setAttribute('aria-pressed', String(held));
     hold.textContent = held ? 'Suelta para detener' : 'Mantén pulsado para mover';
-    video.hidden = source !== 'camera' || !running;
+    preview.hidden = source !== 'camera' || !running;
+    sensorPanel.hidden = source !== 'sensors' || !running;
+    $('motion-live').hidden = !running;
   }
 
   function releaseMovement() {
@@ -71,12 +87,14 @@ export function createMotionInputs({ control }) {
   function closeSource(reason) {
     ++generation;
     disarm(reason);
+    gestures.reset();
     source = null; running = busy = false;
     camera.stop(); sensor.stop(); tracker?.close(); tracker = null;
-    calibrated = reading = previous = angle = motion = null;
+    calibrated = reading = angle = motion = vertical = null;
     lastFrame = -1; at = motionAt = -Infinity; hands = []; angleFrames = [];
+    landmarks.width = landmarks.height = 0;
     orientation.reset(); estimator.reset();
-    $('motion-help').textContent = 'Elige una entrada y calibra antes de mover.';
+    $('motion-help').textContent = 'Selecciona cámara o sensores del teléfono.';
     render();
   }
   async function start(kind) {
@@ -91,14 +109,14 @@ export function createMotionInputs({ control }) {
         const loaded = await createHandTracker();
         if (epoch !== generation) { loaded.close(); return; }
         tracker = loaded;
-        $('motion-help').textContent = 'Palmas abiertas para calibrar. Usa la mano izquierda para las orugas y el índice derecho para el brazo. La pinza derecha gira la cabina. Cierra ambos puños para detener.';
+        $('motion-help').textContent = 'Muestra ambas palmas para calibrar. Mano izquierda: orugas. Índice derecho: brazo. Pinza derecha: cabina. Cierra ambos puños para detener.';
       } else {
         if (!await sensor.start() || epoch !== generation) return;
         $('motion-help').textContent = 'Teléfono vertical. Inclina para las orugas, apunta a un lado para la cabina y sacude arriba o abajo para el brazo.';
       }
       running = true;
       at = performance.now();
-      message('Colócate en posición neutral y pulsa Calibrar.');
+      message(kind === 'camera' ? 'Muestra ambas palmas frente a la cámara.' : 'Colócate en posición neutral y pulsa Calibrar.');
     } catch (error) {
       if (epoch === generation) closeSource(error.message);
     } finally {
@@ -107,10 +125,8 @@ export function createMotionInputs({ control }) {
   }
 
   function calibrate() {
-    if (!running || held) return;
-    const aspectRatio = video.videoWidth / video.videoHeight || 1;
-    calibrated = source === 'camera' ? calibrateNeutral(hands, { aspectRatio, mirror: true })
-      : portrait.matches && calibrateAngles(angleFrames.filter(sample => performance.now() - sample.at <= 800));
+    if (!running || held || source !== 'sensors') return;
+    calibrated = portrait.matches && calibrateAngles(angleFrames.filter(sample => performance.now() - sample.at <= 800));
     reading = null;
     orientation.reset(); estimator.reset();
     message(calibrated ? 'Posición neutral calibrada.' : 'Calibración pendiente. Mantén la posición estable.');
@@ -139,43 +155,52 @@ export function createMotionInputs({ control }) {
       releaseMovement();
       return;
     }
-    if (now - since < (source === 'sensors' && (code === 7 || code === 8) ? 180 : 250)) return;
+    if (now - since < (code === 7 || code === 8 ? 180 : 250)) return;
     if (neutral) neutralReady = true;
     else if (neutralReady && active !== code) send(code);
   }
   function send(code) {
     if (!control.moveAlternate(code)) { disarm('Control no disponible. Comprueba la reserva y WSS.'); return false; }
     active = code;
-    message(TWIN_COMMANDS.get(code).label);
+    message('Orden solicitada. Suelta para detener.');
     return true;
   }
 
-  function sample(now) {
-    if (!dialog.open || !running) return;
+  function sampleCamera(now) {
+    const available = control.alternateReady() && document.hasFocus();
+    if (!available && gestures.calibration) gestures.pause();
+    gestures.tick(now);
+    if (video.readyState >= 2 && video.currentTime !== lastFrame) {
+      lastFrame = video.currentTime; at = now;
+      try { hands = tracker.detect(video, now); }
+      catch { closeSource('La cámara dejó de entregar lecturas.'); return; }
+    } else if (now - at > 240 && at !== -Infinity) {
+      hands = [];
+      at = -Infinity;
+    } else return;
+    message(gestures.sample(hands, now, { aspectRatio: video.videoWidth / video.videoHeight || 1, mirror: true }, available));
+    const detected = gestures.reading;
+    setReadout($('motion-count'), hands.length + ' / 2 manos');
+    setReadout($('motion-candidate'), detected.command === 'DETENER' ? 'Detener'
+      : detected.command ? label(detected.command)
+        : detected.reason === 'conflict' ? 'Gestos incompatibles' : readingLabels[detected.kind] ?? 'En espera');
+    drawHands(landmarks, video, hands, gestures.calibration);
+  }
+
+  function sampleSensors(now) {
     if (held && !control.alternateReady()) disarm('Se perdió la autorización o la conexión. Rearma manualmente.');
-    if (source === 'camera') {
-      if (video.readyState >= 2 && video.currentTime !== lastFrame) {
-        lastFrame = video.currentTime; at = now;
-        try {
-          hands = tracker.detect(video, now);
-          reading = classifyGesture(hands, calibrated, previous, { aspectRatio: video.videoWidth / video.videoHeight, mirror: true });
-          previous = reading.command;
-          $('motion-reading').textContent = hands.length + ' / 2 manos';
-        } catch { closeSource('La cámara dejó de entregar lecturas.'); return; }
-      }
-      if (now - at > 240) reading = null;
-    } else {
-      const fresh = portrait.matches && angle && now - angle.at <= 300;
-      $('motion-reading').textContent = fresh
-        ? [angle.alpha, angle.beta, angle.gamma].map(value => Math.round(value) + '°').join(' / ') : 'Sin lecturas válidas';
-      reading = fresh && calibrated ? orientation.update(angle, calibrated) ?? reading : null;
-      if (held && shaking && (!fresh || !motion || now - motion.at > 300)) {
-        disarm('Se perdió la aceleración durante la sacudida.'); return;
-      }
-      if (fresh && calibrated && motion && now - motion.at <= 300 && motion.at > motionAt) {
-        motionAt = motion.at;
-        const vertical = estimator.update(motion, angle, reading?.kind === 'neutral' && !held);
-        const gesture = shake.update(held ? vertical : null, motion.at);
+    const fresh = portrait.matches && angle && now - angle.at <= 300;
+    const freshMotion = motion && now - motion.at <= 300 ? motion : null;
+    reading = fresh && calibrated ? orientation.update(angle, calibrated) ?? reading : null;
+    if (!fresh || !freshMotion) vertical = null;
+    if (held && shaking && (!fresh || !freshMotion)) {
+      disarm('Se perdió la aceleración durante la sacudida.');
+    }
+    if (fresh && freshMotion && freshMotion.at > motionAt) {
+      motionAt = freshMotion.at;
+      vertical = estimator.update(freshMotion, angle, calibrated && reading?.kind === 'neutral' && !held);
+      if (calibrated) {
+        const gesture = shake.update(held ? vertical : null, motionAt);
         if (gesture?.kind === 'onset') {
           if (active !== null || reading?.kind !== 'neutral') { disarm('Inclinación y sacudida en conflicto.'); return; }
           shaking = true;
@@ -185,7 +210,19 @@ export function createMotionInputs({ control }) {
         }
       }
     }
+    setReadout($('motion-count'), !portrait.matches ? 'Gira el teléfono a vertical' : fresh ? 'Sensores en vivo' : 'Sin datos de orientación');
+    setReadout($('motion-candidate'), pulseUntil ? TWIN_COMMANDS.get(active).label
+      : shaking ? 'Detectando sacudida' : reading?.kind === 'conflict' ? 'Inclinaciones incompatibles'
+        : reading?.command ? label(reading.command) : fresh && !calibrated ? 'Pendiente de calibrar'
+          : reading?.kind === 'neutral' ? 'Neutral' : '—');
+    showSensors(sensorPanel, fresh ? angle : null, freshMotion, reading?.delta, vertical);
     if (held) use(reading, now);
+  }
+
+  function sample(now) {
+    if (!dialog.open || !running || document.hidden) return;
+    if (source === 'camera') sampleCamera(now);
+    else sampleSensors(now);
     render();
   }
 
@@ -222,8 +259,13 @@ export function createMotionInputs({ control }) {
     if (!event.repeat) engage();
   });
   listen(window, 'keyup', event => { if (held && [' ', 'Enter'].includes(event.key)) disarm('Habilitación liberada.'); });
-  listen(window, 'blur', () => { if (held) disarm('Control desarmado.'); });
-  listen(document, 'visibilitychange', () => { if (document.hidden && running) closeSource('Entrada desactivada al ocultar la página.'); });
+  listen(window, 'blur', () => {
+    if (source === 'camera') gestures.pause();
+    if (held) disarm('Control desarmado.');
+  });
+  listen(document, 'visibilitychange', () => {
+    if (document.hidden && source) closeSource('Entrada desactivada al ocultar la página.');
+  });
   listen(portrait, 'change', () => {
     if (source !== 'sensors') return;
     calibrated = reading = null; angleFrames = [];
@@ -232,7 +274,13 @@ export function createMotionInputs({ control }) {
   });
   const timer = setInterval(() => sample(performance.now()), 50);
   return {
-    disarm() { return disarm('DETENER solicitado.'); },
+    disarm() {
+      if (source === 'camera') {
+        message('DETENER solicitado. Retira una mano del encuadre para rearmar.');
+        return gestures.pause(true);
+      }
+      return disarm('DETENER solicitado.');
+    },
     destroy() { events.abort(); clearInterval(timer); closeSource(); },
   };
 }

@@ -19,7 +19,8 @@ flowchart LR
 
 - Selecciona la unidad 01. Una sesión activa de observación puede ver el gemelo en MONITOREO aunque otra sesión tenga el control. Para enviar órdenes, toma la reserva conforme al rol.
 - Usa los joysticks o Terra AI como de costumbre. El visor refleja los eventos, incluidos los de otra sesión. Su panel conserva la pose al cambiar de vista o abrir el chat.
-- En CONTROL, abre **Gestos y sensores**. Para cámara, concede acceso y calibra con ambas palmas abiertas. Para sensores, mantén el teléfono vertical y estable al calibrar. Mantén pulsado el botón de habilitación, vuelve a neutral y realiza el gesto. Soltar, perder la lectura, cerrar el diálogo o pulsar **DETENER** libera el control. Los fotogramas de la cámara se procesan en el navegador con MediaPipe.
+- En CONTROL, abre **Gestos y sensores**. Elige **Cámara**, concede acceso y muestra ambas palmas abiertas y quietas. La calibración y la habilitación se realizan automáticamente. La vista superpone las articulaciones de ambas manos y muestra el gesto detectado. Cada gesto estable envía una sola orden. Vuelve a neutral antes de repetirlo. Si pierdes el seguimiento, vuelve a mostrar ambas manos en neutral. Después de **DETENER**, retira una mano del encuadre antes de volver a habilitar. Los fotogramas se procesan en el navegador con MediaPipe.
+- Para **Sensores del teléfono**, mantén el teléfono en vertical, calibra y conserva pulsada la habilitación mientras mueves. La vista muestra el giro, la inclinación, la aceleración y el comando detectado. Soltar, perder la lectura, cerrar el diálogo o pulsar **DETENER** libera el control.
 - Arrastra el modelo para orbitar. Los botones **+**, **−** y **Restablecer cámara** afectan solo el punto de vista. Si el navegador admite pantalla completa, aparece el botón correspondiente.
 - La sección DEMO conserva las secuencias del servidor y anima los pasos recibidos durante la sesión.
 

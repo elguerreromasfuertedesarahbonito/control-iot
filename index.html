@@ -260,20 +260,45 @@
     <dialog id="motion-dialog" class="details-dialog motion-dialog" aria-labelledby="motion-title">
       <div class="details-header">
         <h2 id="motion-title">Gestos y sensores</h2>
-        <form method="dialog"><button class="icon-button" type="submit" aria-label="Cerrar gestos y sensores"><span aria-hidden="true">×</span></button></form>
+        <form method="dialog" class="motion-actions">
+          <button id="motion-stop" class="twin-stop" type="button" disabled>DETENER</button>
+          <button class="icon-button" type="submit" aria-label="Cerrar gestos y sensores"><span aria-hidden="true">×</span></button>
+        </form>
       </div>
       <div class="motion-layout">
         <div class="motion-controls">
           <div class="motion-actions">
             <button id="motion-camera" class="icon-button" type="button">Cámara</button>
             <button id="motion-sensors" class="icon-button" type="button">Sensores del teléfono</button>
-            <button id="motion-calibrate" class="icon-button" type="button" disabled>Calibrar</button>
+            <button id="motion-calibrate" class="icon-button" type="button" hidden disabled>Calibrar</button>
           </div>
-          <p id="motion-help">Elige una entrada y calibra antes de mover.</p>
-          <video id="motion-video" muted playsinline hidden aria-label="Imagen local para los gestos"></video>
-          <output id="motion-reading" aria-live="off"></output>
+          <p id="motion-help">Selecciona cámara o sensores del teléfono.</p>
+          <div id="motion-preview" class="motion-preview" hidden>
+            <video id="motion-video" muted playsinline aria-label="Imagen local para los gestos"></video>
+            <canvas id="motion-landmarks" aria-hidden="true"></canvas>
+          </div>
+          <dl id="motion-live" class="motion-live" hidden>
+            <div><dt id="motion-count"></dt><dd id="motion-candidate">—</dd></div>
+          </dl>
+          <section id="motion-readings" class="motion-readings" aria-label="Lecturas del teléfono" hidden>
+            <div class="motion-sensor-heading">
+              <div class="motion-compass" aria-hidden="true"><span data-heading>↑</span></div>
+              <div class="motion-phone-frame" aria-hidden="true"><span data-phone></span></div>
+              <dl class="motion-meters">
+                <div><dt>Giro</dt><dd data-angle="alpha">—</dd></div>
+                <div><dt>Frente</dt><dd data-angle="beta">—</dd></div>
+                <div><dt>Lado</dt><dd data-angle="gamma">—</dd></div>
+              </dl>
+            </div>
+            <dl class="motion-meters">
+              <div><dt>X</dt><dd data-accel="x">—</dd></div>
+              <div><dt>Y</dt><dd data-accel="y">—</dd></div>
+              <div><dt>Z</dt><dd data-accel="z">—</dd></div>
+            </dl>
+            <p data-motion-note>Sin lectura de aceleración</p>
+          </section>
           <p id="motion-status" class="motion-status" role="status"></p>
-          <button id="motion-hold" class="icon-button motion-hold" type="button" aria-pressed="false" disabled>Mantén pulsado para mover</button>
+          <button id="motion-hold" class="icon-button motion-hold" type="button" aria-pressed="false" hidden disabled>Mantén pulsado para mover</button>
         </div>
         <div id="twin-motion-slot" class="twin-dock"></div>
       </div>

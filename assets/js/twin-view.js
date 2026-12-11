@@ -9,6 +9,7 @@ export function createTwinView({ simulation, onStop }) {
   const dialog = document.getElementById('chat-dialog');
   const motionDialog = document.getElementById('motion-dialog');
   const stop = document.getElementById('twin-stop');
+  const motionStop = document.getElementById('motion-stop');
   const viewLabel = document.getElementById('twin-pose');
   const last = document.getElementById('twin-command');
   const latency = document.getElementById('twin-latency');
@@ -192,7 +193,9 @@ export function createTwinView({ simulation, onStop }) {
   document.getElementById('twin-reset').addEventListener('click', () => renderView?.resetCamera());
   document.getElementById('twin-near').addEventListener('click', () => renderView?.zoom(0.82));
   document.getElementById('twin-far').addEventListener('click', () => renderView?.zoom(1.22));
-  stop.addEventListener('click', () => { sync.localStop(); onStop(); });
+  const requestStop = () => { sync.localStop(); onStop(); };
+  stop.addEventListener('click', requestStop);
+  motionStop.addEventListener('click', requestStop);
   const changes = new MutationObserver(dock);
   changes.observe(dialog, { attributes: true, attributeFilter: ['open'] });
   changes.observe(motionDialog, { attributes: true, attributeFilter: ['open'] });
@@ -203,7 +206,10 @@ export function createTwinView({ simulation, onStop }) {
   return {
     sync,
     place(value) { route = value; dock(); },
-    setPermission(value) { stop.disabled = !value; },
+    setPermission(value) {
+      stop.disabled = !value;
+      motionStop.disabled = !value;
+    },
     destroy() {
       disposed = true; changes.disconnect(); sync.setOnline(false);
       renderView?.dispose(); document.removeEventListener('visibilitychange', hide);
