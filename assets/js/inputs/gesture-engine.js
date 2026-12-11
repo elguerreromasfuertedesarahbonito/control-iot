@@ -117,6 +117,7 @@ function displacement(orientation, reference, previousCommand, config) {
 function mechanism(points, states, size, reference, previousCommand, config) {
   if (isOpen(states)) return null;
   const [index, middle, ring, pinky] = states;
+  if (index === 'straight' && middle === 'folded' && ring === 'folded' && pinky === 'straight') return 'LUZ';
   if (ring !== 'folded' || pinky !== 'folded') return false;
   if (index === 'straight' && middle === 'folded') {
     const pointing = vector(points[5], points[8], config.aspectRatio);

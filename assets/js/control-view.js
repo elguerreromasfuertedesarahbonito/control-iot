@@ -177,16 +177,20 @@ for (const button of $('direction-controls').querySelectorAll('button')) {
 for (const button of $('tool-controls').querySelectorAll('button')) {
   bindHold(button, () => catalog?.tools[button.dataset.toolDirection], 'tool-joystick-label');
 }
-for (const button of accessoryButtons) {
-  button.addEventListener('click', async () => {
-    if (button.disabled) return;
-    const accessory = button.dataset.accessory;
-    pendingAccessory = accessory;
-    const label = $(button.getAttribute('aria-labelledby')).textContent;
-    const accepted = await coordinator.tapAccessory(catalog.accessories[accessory], label);
+function toggleAccessory(accessory, label) {
+  const command = catalog?.accessories[accessory];
+  if (!command || !active || !coordinator.ready || coordinator.mode !== 'idle' || pendingAccessory !== null) return null;
+  pendingAccessory = accessory;
+  return coordinator.tapAccessory(command, label).then(accepted => {
     accessoryStates[accessory] = accepted ? (accessoryStates[accessory] === 'on' ? 'off' : 'on') : 'unknown';
     pendingAccessory = null;
     render();
+    return accepted;
+  });
+}
+for (const button of accessoryButtons) {
+  button.addEventListener('click', () => {
+    if (!button.disabled) void toggleAccessory(button.dataset.accessory, $(button.getAttribute('aria-labelledby')).textContent);
   });
 }
 $('stop-button').addEventListener('click', () => { neutral(); void coordinator.stop(); });
@@ -320,13 +324,16 @@ return {
   stop() { if (permitted) { neutral(); return coordinator.stop(); } },
   alternateReady() {
     return alternate && active && CONFIG.vehicleId === 1 && coordinator.ready &&
-      ['idle', 'manual', 'stopping'].includes(coordinator.mode);
+      ['idle', 'manual', 'stopping', 'accessory'].includes(coordinator.mode);
   },
   enableAlternate(value) { alternate = value; render(); },
   moveAlternate(code) {
-    if (!this.alternateReady() || coordinator.mode === 'stopping' || !Number.isInteger(code) || code < 1 || code > 8) return false;
+    if (!this.alternateReady() || !['idle', 'manual'].includes(coordinator.mode) || !Number.isInteger(code) || code < 1 || code > 8) return false;
     const commands = [...catalog.byId.values()].filter(command => command.codigo === code);
     return commands.length === 1 && manualInput.request(alternateSource, commands[0]);
+  },
+  toggleAlternateLight() {
+    return this.alternateReady() ? toggleAccessory('light', 'Luz') : null;
   },
   releaseAlternate() { return manualInput.release(alternateSource); },
   setPermission(value) { permitted = Boolean(value); updateReady(); },

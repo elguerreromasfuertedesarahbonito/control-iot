@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GestureControl } from '../assets/js/inputs/gesture-control.js';
 
-function hand(side, { open = true, roll = 0, pinch = null } = {}) {
+function hand(side, { open = true, roll = 0, pinch = null, digits } = {}) {
   const points = [[0, 0, 0], [.08, -.18, 0], [.16, -.36, 0], [.24, -.42, 0], null];
   for (const [index, [x, y]] of [[-.30, -.80], [0, -1], [.26, -.88], [.46, -.71]].entries()) {
-    const straight = open && (pinch === null || index < 2);
+    const straight = digits?.[index] ?? (open && (pinch === null || index < 2));
     points.push([x, y, 0], [x, y - .30, 0], straight ? [x, y - .55, 0] : [x, y - .22, -.20],
       straight ? [x, y - .71, 0] : [x, y + .06, -.23]);
   }
@@ -24,13 +24,15 @@ const palms = [hand('Left'), hand('Right')];
 const drive = [hand('Left', { roll: -32 }), hand('Right')];
 const cabin = [hand('Left'), hand('Right', { pinch: .08 })];
 const fists = [hand('Left', { open: false }), hand('Right', { open: false })];
+const light = [hand('Left'), hand('Right', { digits: [true, false, false, true] })];
 
-function setup() {
+function setup(pulse = () => Promise.resolve(true)) {
   const calls = [];
   const control = new GestureControl({
     move(command) { calls.push(command); return true; },
     release() { calls.push('RELEASE'); return true; },
     stop() { calls.push('STOP'); },
+    toggleLight() { calls.push('LUZ'); return pulse(); },
   });
   const feed = (hands, first, last, available = true) => {
     for (let now = first; now <= last; now += 50) {
@@ -52,6 +54,33 @@ test('calibra automáticamente con dos palmas estables y exige neutral antes de 
   assert.deepEqual(calls, []);
   feed(drive, 1250, 1550);
   assert.deepEqual(calls, ['GIRAR_IZQUIERDA']);
+});
+
+test('índice y meñique de la derecha alternan la luz una vez por gesto, sin enviar DETENER al volver a neutral', async () => {
+  const { feed, calls, control } = setup();
+  feed(palms, 0, 750);
+  feed(light, 800, 1200);
+  assert.equal(control.reading.command, 'LUZ');
+  assert.deepEqual(calls, []);
+  feed(light, 1250, 2000);
+  await Promise.resolve();
+  feed(light, 2050, 2550);
+  assert.deepEqual(calls, ['LUZ']);
+  feed(palms, 2600, 2900);
+  feed(light, 2950, 3450);
+  assert.deepEqual(calls, ['LUZ', 'LUZ']);
+});
+
+test('girar orugas y pedir luz a la vez se descarta, y dos puños detienen durante el pulso', () => {
+  const { feed, calls, control } = setup(() => new Promise(() => {}));
+  feed(palms, 0, 750);
+  feed([drive[0], light[1]], 800, 1400);
+  assert.equal(control.reading.reason, 'conflict');
+  assert.deepEqual(calls, []);
+  feed(palms, 1450, 1750);
+  feed(light, 1800, 2300);
+  feed(fists, 2350, 2500);
+  assert.deepEqual(calls, ['LUZ', 'STOP']);
 });
 
 test('mantener un gesto produce una sola pulsación de hasta un segundo', () => {

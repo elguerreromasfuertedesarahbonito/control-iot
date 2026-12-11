@@ -2,11 +2,12 @@ import { calibrateNeutral, classifyGesture } from './gesture-engine.js';
 
 const CALIBRATION_MS = 450;
 const STABLE_MS = 250;
+const LIGHT_STABLE_MS = 450;
 const MAX_MOVEMENT_MS = 1000;
 
 export class GestureControl {
-  constructor({ move, release, stop }) {
-    Object.assign(this, { move, release, stop });
+  constructor({ move, release, stop, toggleLight }) {
+    Object.assign(this, { move, release, stop, toggleLight });
     this.reset();
   }
 
@@ -16,6 +17,7 @@ export class GestureControl {
     this.reference = null;
     this.waitForHandsOut = false;
     this.reading = { kind: 'lost' };
+    this.lightPulse = this.lightNotice = null;
   }
 
   pause(requireHandsOut = false) {
@@ -29,6 +31,21 @@ export class GestureControl {
 
   tick(now) {
     if (this.active && now >= this.deadline) this.pause();
+  }
+
+  requestLight() {
+    this.pause();
+    const pulse = this.toggleLight();
+    if (!pulse) return 'Luz no disponible. Vuelve a neutral.';
+    this.lightPulse = pulse;
+    this.lightNotice = 'Pulso de luz solicitado.';
+    void pulse.then(accepted => {
+      if (this.lightPulse !== pulse) return;
+      this.lightPulse = null;
+      this.lightNotice = accepted ? 'Pulso de luz aceptado. Vuelve a neutral para repetir.'
+        : 'Pulso de luz sin confirmar. Vuelve a neutral.';
+    });
+    return this.lightNotice;
   }
 
   sample(hands, now, settings, available) {
@@ -66,6 +83,7 @@ export class GestureControl {
       this.pause();
       return 'Sin control. Comprueba la reserva y la conexión WSS.';
     }
+    if (this.lightPulse) return this.lightNotice;
     if (reading.kind === 'ambiguous') {
       this.pause();
       return reading.reason === 'conflict' ? 'Gestos incompatibles. Vuelve a neutral.' : 'Gesto ambiguo. Vuelve a neutral.';
@@ -76,9 +94,12 @@ export class GestureControl {
       this.candidate = candidate;
       this.since = now;
     }
-    if (now - this.since >= STABLE_MS) {
-      if (candidate === 'neutral') this.neutral = true;
-      else if (this.neutral && !this.active) {
+    if (now - this.since >= (candidate === 'LUZ' ? LIGHT_STABLE_MS : STABLE_MS)) {
+      if (candidate === 'neutral') {
+        this.neutral = true;
+        this.lightNotice = null;
+      } else if (this.neutral && !this.active) {
+        if (candidate === 'LUZ') return this.requestLight();
         if (!this.move(candidate)) {
           this.pause();
           return 'Orden sin enviar. Vuelve a neutral cuando el control esté disponible.';
@@ -88,7 +109,7 @@ export class GestureControl {
       }
     }
     if (this.active) return 'Orden solicitada. Abre ambas palmas para liberar.';
-    if (!this.neutral) return 'Mantén ambas palmas en posición neutral para habilitar.';
+    if (!this.neutral) return this.lightNotice ?? 'Mantén ambas palmas en posición neutral para habilitar.';
     return candidate === 'neutral' ? 'Listo. Haz un gesto para mover.' : 'Validando el gesto…';
   }
 }

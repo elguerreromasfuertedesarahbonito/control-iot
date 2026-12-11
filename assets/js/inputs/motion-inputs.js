@@ -11,7 +11,7 @@ const CODES = new Map([
   ['AVANZAR', 1], ['RETROCEDER', 2], ['GIRAR_IZQUIERDA', 3], ['GIRAR_DERECHA', 4],
   ['SUBIR_BRAZO', 5], ['BAJAR_BRAZO', 6], ['ABRIR_PALA', 7], ['CERRAR_PALA', 8],
 ]);
-const label = command => TWIN_COMMANDS.get(CODES.get(command))?.label ?? '—';
+const label = command => command === 'LUZ' ? 'Alternar luz' : TWIN_COMMANDS.get(CODES.get(command))?.label ?? '—';
 const readingLabels = {
   lost: 'Seguimiento perdido', uncalibrated: 'Calibración automática', ambiguous: 'Gesto ambiguo', neutral: 'Neutral',
 };
@@ -36,6 +36,7 @@ export function createMotionInputs({ control }) {
     move: command => control.moveAlternate(CODES.get(command)),
     release: () => control.releaseAlternate(),
     stop: () => { void control.stop(); },
+    toggleLight: () => control.toggleAlternateLight(),
   });
 
   const camera = createCamera({ onEnded: () => closeSource('La cámara se desconectó.') });
@@ -109,7 +110,7 @@ export function createMotionInputs({ control }) {
         const loaded = await createHandTracker();
         if (epoch !== generation) { loaded.close(); return; }
         tracker = loaded;
-        $('motion-help').textContent = 'Muestra ambas palmas para calibrar. Mano izquierda: orugas. Índice derecho: brazo. Pinza derecha: cabina. Cierra ambos puños para detener.';
+        $('motion-help').textContent = 'Muestra ambas palmas para calibrar. Mano izquierda: orugas. Índice derecho: brazo. Pinza derecha: cabina. Índice y meñique derechos extendidos: luz. Cierra ambos puños para detener.';
       } else {
         if (!await sensor.start() || epoch !== generation) return;
         $('motion-help').textContent = 'Teléfono vertical. Inclina para las orugas, apunta a un lado para la cabina y sacude arriba o abajo para el brazo.';
